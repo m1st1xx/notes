@@ -7,7 +7,7 @@
 ## Возможности
 
 - Регистрация и вход по логину и паролю (регистрацию можно закрыть).
-- Лента в стиле чата: текст (с сохранением переносов и отступов), файлы до 250 МБ, превью картинок (PNG/JPEG/GIF/WebP).
+- Лента в стиле чата: текст (с сохранением переносов и отступов), файлы до ~250 МБ за один запрос (лимит включает служебные данные формы), превью картинок (PNG/JPEG/GIF/WebP).
 - Кнопки «Копировать» и «Удалить» у каждого сообщения.
 - Отправка по Ctrl+Enter, поле ввода растёт по мере набора.
 - Переключатель языка RU/EN.
@@ -30,7 +30,7 @@ docker compose up -d --build
 
 Откройте http://localhost:8000, зарегистрируйтесь и пользуйтесь.
 
-С телефона в той же сети: `http://<IP-компьютера>:8000`. Учтите, что без HTTPS пароль идёт по сети открытым текстом, а кнопка «Копировать» работает через запасной способ (Clipboard API доступен только на HTTPS или localhost).
+По умолчанию порт открыт только на `127.0.0.1` (для nginx на том же сервере; к тому же опубликованные Docker-порты обходят ufw). Чтобы открыть сайт в локальной сети без nginx, в `docker-compose.yml` замените `"127.0.0.1:8000:8000"` на `"8000:8000"` и откройте с телефона `http://<IP-компьютера>:8000`. Учтите, что без HTTPS пароль идёт по сети открытым текстом, а кнопка «Копировать» работает через запасной способ (Clipboard API доступен только на HTTPS или localhost).
 
 ## Развёртывание за nginx с SSL
 
@@ -42,7 +42,7 @@ docker compose up -d --build
    TRUST_PROXY=true
    SESSION_COOKIE_SECURE=true
    ```
-3. Чтобы приложение было доступно только через nginx, в `docker-compose.yml` замените `"8000:8000"` на `"127.0.0.1:8000:8000"`.
+3. Порт в `docker-compose.yml` уже привязан к `127.0.0.1`, так что приложение доступно только через nginx.
 4. `docker compose up -d --build`, затем `nginx -t && systemctl reload nginx`.
 
 `TRUST_PROXY=true` включайте только когда перед приложением действительно стоит прокси, иначе клиенты смогут подделывать заголовки `X-Forwarded-*`.
@@ -59,7 +59,7 @@ docker compose up -d --build
 | `DATABASE_URL` | `sqlite:///notes.db` | Строка подключения SQLAlchemy. В Docker: `postgresql+psycopg://notes:notes@db:5432/notes`. |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | — | Нужны контейнеру Postgres для создания БД при первом запуске; должны совпадать с `DATABASE_URL`. |
 | `UPLOAD_DIR` | `./uploads` (в Docker `/data/uploads`) | Куда сохраняются файлы. |
-| `MAX_UPLOAD_MB` | `250` | Максимальный размер одной загрузки, МБ. |
+| `MAX_UPLOAD_MB` | `250` | Максимальный размер одного запроса (файл + текст + служебные данные формы), МБ. |
 | `ALLOW_REGISTRATION` | `true` | Открыта ли регистрация. |
 | `SESSION_COOKIE_SECURE` | `false` | `true` при работе по HTTPS. |
 | `TRUST_PROXY` | `false` | `true`, если перед приложением стоит nginx/другой reverse proxy. |
@@ -74,6 +74,8 @@ docker compose exec -T db pg_dump -U notes notes > notes-$(date +%F).sql
 # файлы
 docker run --rm -v notes_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads-$(date +%F).tgz -C /data .
 ```
+
+Если вместо тома `uploads` используете bind mount (папку хоста), выдайте её пользователю контейнера: `sudo chown 1000 /path/to/uploads`.
 
 Имя тома зависит от имени папки проекта (`<папка>_uploads`), проверьте через `docker volume ls`.
 

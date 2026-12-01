@@ -35,7 +35,7 @@ server {
         proxy_read_timeout    300s;
         client_body_timeout   300s;
 
-        # Optional: stream the upload to the app instead of buffering it to disk in nginx first.
-        # proxy_request_buffering off;
+        # Keep request buffering ON (the default): nginx receives the whole upload first, so a slow
+        # phone upload does not hold one of the app's 8 threads (gunicorn 1 worker x 8 threads).
     }
 }

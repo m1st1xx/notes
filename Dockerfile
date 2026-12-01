@@ -17,11 +17,13 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY notes/ ./notes/
 RUN uv sync --frozen --no-dev
 
-RUN useradd -r app && mkdir -p /data/uploads && chown app /data/uploads
+# Fixed UID so bind-mounted upload dirs can be chowned on the host (chown 1000).
+RUN useradd -r -u 1000 app && mkdir -p /data/uploads && chown app /data/uploads
 USER app
 
 ENV PATH=/app/.venv/bin:$PATH
 EXPOSE 8000
 
-# --timeout 300: slow uploads of large files from a phone must not be killed mid-request.
+# gthread workers heartbeat from the main thread, so slow uploads are not killed by --timeout;
+# 1 worker x 8 threads = at most 8 concurrent requests (nginx buffers uploads, see docs/nginx.conf.example).
 CMD ["gunicorn", "-w", "1", "--threads", "8", "--timeout", "300", "-b", "0.0.0.0:8000", "--access-logfile", "-", "notes:create_app()"]
