@@ -2,7 +2,7 @@
 # Put into /etc/nginx/sites-available/notes and symlink to sites-enabled.
 # Certificates: e.g. certbot --nginx -d notes.example.com
 # In .env set TRUST_PROXY=true and SESSION_COOKIE_SECURE=true.
-# In docker-compose.yml bind the app to localhost: "127.0.0.1:8000:8000".
+# docker-compose.yml already publishes the app on 127.0.0.1:8000 only.
 
 server {
     listen 80;
