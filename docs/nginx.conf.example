@@ -1,0 +1,41 @@
+# Example nginx site for Notes behind HTTPS.
+# Put into /etc/nginx/sites-available/notes and symlink to sites-enabled.
+# Certificates: e.g. certbot --nginx -d notes.example.com
+# In .env set TRUST_PROXY=true and SESSION_COOKIE_SECURE=true.
+# In docker-compose.yml bind the app to localhost: "127.0.0.1:8000:8000".
+
+server {
+    listen 80;
+    server_name notes.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name notes.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/notes.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/notes.example.com/privkey.pem;
+
+    # Must be >= MAX_UPLOAD_MB from .env (default 250).
+    client_max_body_size 250m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+
+        # Large uploads over a slow mobile connection.
+        proxy_connect_timeout 60s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+        client_body_timeout   300s;
+
+        # Optional: stream the upload to the app instead of buffering it to disk in nginx first.
+        # proxy_request_buffering off;
+    }
+}
