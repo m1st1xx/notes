@@ -27,6 +27,7 @@ STRINGS = {
         "empty_message": "Пустое сообщение: добавьте текст или файл.",
         "text_too_long": "Текст слишком длинный (максимум 100 000 символов).",
         "file_too_large": "Файл слишком большой.",
+        "size_units": "Б КБ МБ ГБ",
     },
     "en": {
         "title": "Notes",
@@ -52,6 +53,7 @@ STRINGS = {
         "empty_message": "Empty message: add text or a file.",
         "text_too_long": "Text is too long (max 100,000 characters).",
         "file_too_large": "File is too large.",
+        "size_units": "B KB MB GB",
     },
 }
 

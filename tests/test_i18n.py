@@ -36,3 +36,13 @@ def test_no_open_redirect(client):
         r = client.get("/lang/en", headers={"Referer": ref})
         assert r.location == "/", ref
     assert client.get("/lang/en").location == "/"
+
+
+def test_file_size_units_translated(client):
+    import io
+    from conftest import post_message
+    register(client)
+    post_message(client, file=(io.BytesIO(b"x" * 2048), "a.bin"))
+    assert "2.0 KB" in client.get("/").get_data(as_text=True)
+    client.get("/lang/ru")
+    assert "2.0 КБ" in client.get("/").get_data(as_text=True)

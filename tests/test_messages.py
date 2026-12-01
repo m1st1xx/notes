@@ -135,3 +135,13 @@ def test_failed_upload_leaves_no_file(app, client, monkeypatch):
     assert r.status_code == 500
     assert os.listdir(app.config["UPLOAD_DIR"]) == []
     assert file_message(app) is None
+
+
+def test_image_shows_name_size_and_view_has_filename(app, client):
+    register(client)
+    post_message(client, file=(io.BytesIO(PNG), "фото.png"))
+    m = file_message(app)
+    html = client.get("/").get_data(as_text=True)
+    assert f'src="/files/{m.id}/view"' in html and "фото.png" in html and "40 B" in html
+    cd = client.get(f"/files/{m.id}/view").headers["Content-Disposition"]
+    assert cd.startswith("inline") and quote("фото.png") in cd

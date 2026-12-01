@@ -72,6 +72,17 @@ document.addEventListener("DOMContentLoaded", () => {
     composer.addEventListener("submit", () => {
       composer.querySelector("button[type=submit]").disabled = true;
     });
-    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  // Start at the newest message and stay there while images load, unless the user scrolled up.
+  const feed = document.getElementById("feed");
+  if (feed) {
+    let stick = true;
+    const toBottom = () => { if (stick) feed.scrollTop = feed.scrollHeight; };
+    feed.addEventListener("scroll", () => {
+      stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
+    });
+    feed.querySelectorAll("img").forEach((img) => img.addEventListener("load", toBottom));
+    toBottom();
   }
 });

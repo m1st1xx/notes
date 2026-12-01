@@ -7,19 +7,18 @@
     {% if m.file_key %}
       {% if is_image(m) %}
       <a href="/files/{{ m.id }}" class="msg-image"><img src="/files/{{ m.id }}/view" alt="{{ m.file_name }}" loading="lazy"></a>
-      {% else %}
+      {% endif %}
       <a href="/files/{{ m.id }}" class="file-chip">
-        <span class="file-icon" aria-hidden="true">📄</span>
+        <span class="file-icon" aria-hidden="true">{{ "🖼️" if is_image(m) else "📄" }}</span>
         <span class="file-meta"><span class="file-name">{{ m.file_name }}</span><span class="file-size">{{ m.file_size | human_size }}</span></span>
       </a>
-      {% endif %}
     {% endif %}
     {% if m.text %}<div class="msg-text">{{ m.text }}</div>{% endif %}
     <footer class="msg-foot">
-      {% if m.text %}<button type="button" class="link-btn js-copy" data-copied="{{ t('copied') }}">{{ t("copy") }}</button>{% endif %}
+      {% if m.text %}<button type="button" class="msg-btn js-copy" data-copied="{{ t('copied') }}">{{ t("copy") }}</button>{% endif %}
       <form method="post" action="/messages/{{ m.id }}/delete" class="js-confirm" data-confirm="{{ t('confirm_delete') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="link-btn">{{ t("delete") }}</button>
+        <button type="submit" class="msg-btn msg-btn-danger">{{ t("delete") }}</button>
       </form>
       <time datetime="{{ m.created_at | iso }}">{{ m.created_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>
     </footer>

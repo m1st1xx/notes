@@ -15,7 +15,7 @@ from sqlalchemy import select, text as sql_text
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .i18n import LANGS
+from .i18n import LANGS, t
 from .models import Message, User
 
 bp = Blueprint("notes", __name__)
@@ -73,11 +73,15 @@ def iso(dt):
     return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat()
 
 
-@bp.app_template_filter()
-def human_size(n):
-    for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024 or unit == "GB":
-            return f"{n} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+@bp.app_template_filter("human_size")
+def human_size_filter(n):
+    return human_size(n, t("size_units").split())
+
+
+def human_size(n, units=("B", "KB", "MB", "GB")):
+    for unit in units:
+        if n < 1024 or unit == units[-1]:
+            return f"{n} {unit}" if unit == units[0] else f"{n:.1f} {unit}"
         n /= 1024
 
 
@@ -209,7 +213,9 @@ def view_file(message_id):
     mime = image_type(m)
     if mime is None:
         abort(404)
-    return send_from_directory(current_app.config["UPLOAD_DIR"], m.file_key, mimetype=mime)
+    return send_from_directory(
+        current_app.config["UPLOAD_DIR"], m.file_key, mimetype=mime, download_name=m.file_name
+    )
 
 
 @bp.get("/healthz")
