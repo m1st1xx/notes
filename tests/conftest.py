@@ -9,7 +9,7 @@ from notes import create_app
 def make_app(tmp_path):
     def _make(**overrides):
         config = {
-            "SECRET_KEY": "test",
+            "SECRET_KEY": "test-secret-key-0123456789abcdefghij",
             "DATABASE_URL": f"sqlite:///{tmp_path}/t.db",
             "UPLOAD_DIR": str(tmp_path / "up"),
             "MAX_UPLOAD_MB": 1,

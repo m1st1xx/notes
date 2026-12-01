@@ -1,5 +1,6 @@
 import mimetypes
 import re
+import secrets
 import uuid
 from datetime import timezone
 from functools import wraps
@@ -23,6 +24,7 @@ USERNAME_RE = re.compile(r"[a-z0-9_.-]{3,32}")
 MAX_TEXT = 100_000
 FEED_LIMIT = 200
 INLINE_IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(16))
 
 
 def db():
@@ -115,7 +117,9 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         user = db().scalar(select(User).where(User.username == username))
-        if user and check_password_hash(user.password_hash, request.form.get("password", "")):
+        # Check against a dummy hash for unknown users so timing doesn't reveal which usernames exist.
+        ok = check_password_hash(user.password_hash if user else DUMMY_HASH, request.form.get("password", ""))
+        if user and ok:
             start_session(user)
             return redirect("/")
         flash("bad_credentials")
@@ -142,7 +146,8 @@ def feed():
 @bp.post("/messages")
 @login_required
 def create_message():
-    text = request.form.get("text", "")
+    # Postgres rejects NUL in text/varchar columns.
+    text = request.form.get("text", "").replace("\x00", "")
     text = text if text.strip() else None  # keep indentation of pasted code
     file = request.files.get("file")
     if file is not None and not file.filename:
@@ -159,11 +164,12 @@ def create_message():
     if file is not None:
         m.file_key = uuid.uuid4().hex
         # Browsers may send a full client path; keep only the last component, for display.
-        m.file_name = re.split(r"[\\/]", file.filename)[-1][:255] or "file"
+        m.file_name = re.split(r"[\\/]", file.filename.replace("\x00", ""))[-1][:255] or "file"
         path = Path(current_app.config["UPLOAD_DIR"]) / m.file_key
-        file.save(path)
-        m.file_size = path.stat().st_size
     try:
+        if path:
+            file.save(path)
+            m.file_size = path.stat().st_size
         db().add(m)
         db().commit()
     except Exception:

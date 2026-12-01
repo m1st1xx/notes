@@ -33,8 +33,12 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
-    if not app.config["SECRET_KEY"]:
-        raise RuntimeError("SECRET_KEY environment variable is required")
+    key = app.config["SECRET_KEY"] or ""
+    if key == "change-me" or len(key) < 32:
+        raise RuntimeError(
+            "SECRET_KEY must be set to a random value of at least 32 characters, e.g. "
+            "python -c \"import secrets;print(secrets.token_urlsafe(48))\""
+        )
     app.config["MAX_CONTENT_LENGTH"] = app.config["MAX_UPLOAD_MB"] * 1024 * 1024
     app.config["UPLOAD_DIR"] = str(Path(app.config["UPLOAD_DIR"]).resolve())
     Path(app.config["UPLOAD_DIR"]).mkdir(parents=True, exist_ok=True)

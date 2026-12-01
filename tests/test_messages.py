@@ -112,3 +112,26 @@ def test_view_inline_png_only(app, client):
     for m in s.scalars(select(Message).where(Message.file_name.in_(["evil.svg", "evil.html"]))):
         assert client.get(f"/files/{m.id}/view").status_code == 404
     s.close()
+
+
+def test_nul_chars_stripped(app, client):
+    register(client)
+    post_message(client, text="a\x00b", file=(io.BytesIO(b"x"), "f\x00.txt"))
+    m = file_message(app)
+    assert m.text == "ab" and m.file_name == "f.txt"
+
+
+def test_failed_upload_leaves_no_file(app, client, monkeypatch):
+    from werkzeug.datastructures import FileStorage
+
+    def broken_save(self, dst, *a, **kw):
+        open(dst, "wb").write(b"partial")
+        raise OSError("connection lost")
+
+    register(client)
+    monkeypatch.setattr(FileStorage, "save", broken_save)
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+    r = post_message(client, file=(io.BytesIO(b"data"), "a.txt"))
+    assert r.status_code == 500
+    assert os.listdir(app.config["UPLOAD_DIR"]) == []
+    assert file_message(app) is None

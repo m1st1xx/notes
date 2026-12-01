@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 from notes.models import User
@@ -79,7 +80,7 @@ def test_healthz(client):
     assert r.status_code == 200 and r.get_data(as_text=True) == "ok"
 
 
-def test_missing_secret_key_fails_fast(make_app):
-    import pytest
-    with pytest.raises(RuntimeError):
-        make_app(SECRET_KEY="")
+@pytest.mark.parametrize("key", ["", None, "change-me", "x" * 31])
+def test_weak_secret_key_fails_fast(make_app, key):
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        make_app(SECRET_KEY=key)

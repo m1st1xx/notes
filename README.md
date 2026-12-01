@@ -55,7 +55,7 @@ docker compose up -d --build
 
 | Переменная | По умолчанию | Описание |
 |---|---|---|
-| `SECRET_KEY` | — (обязательна) | Ключ подписи cookie. Без неё приложение не запустится. |
+| `SECRET_KEY` | — (обязательна) | Ключ подписи cookie, случайная строка от 32 символов. С пустым, коротким или `change-me` приложение не запустится. |
 | `DATABASE_URL` | `sqlite:///notes.db` | Строка подключения SQLAlchemy. В Docker: `postgresql+psycopg://notes:notes@db:5432/notes`. |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | — | Нужны контейнеру Postgres для создания БД при первом запуске; должны совпадать с `DATABASE_URL`. |
 | `UPLOAD_DIR` | `./uploads` (в Docker `/data/uploads`) | Куда сохраняются файлы. |
