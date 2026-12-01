@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<main class="auth">
+  <h1>{{ t(mode) }}</h1>
+  <form method="post" action="/{{ mode }}" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ t("username") }}
+      <input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"
+             {% if mode == "register" %}minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}"{% endif %}>
+    </label>
+    <label>{{ t("password") }}
+      <input type="password" name="password" required
+             {% if mode == "register" %}minlength="8" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+    </label>
+    <button class="btn btn-primary" type="submit">{{ t(mode) }}</button>
+  </form>
+  {% if mode == "login" %}
+    {% if config.ALLOW_REGISTRATION %}<p><a href="/register">{{ t("no_account") }}</a></p>{% endif %}
+  {% else %}
+    <p><a href="/login">{{ t("have_account") }}</a></p>
+  {% endif %}
+</main>
+{% endblock %}

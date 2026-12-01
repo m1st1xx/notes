@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block body_class %}feed-page{% endblock %}
+{% block content %}
+<main class="feed" id="feed">
+  {% for m in messages %}
+  <article class="msg">
+    {% if m.file_key %}
+      {% if is_image(m) %}
+      <a href="/files/{{ m.id }}" class="msg-image"><img src="/files/{{ m.id }}/view" alt="{{ m.file_name }}" loading="lazy"></a>
+      {% else %}
+      <a href="/files/{{ m.id }}" class="file-chip">
+        <span class="file-icon" aria-hidden="true">📄</span>
+        <span class="file-meta"><span class="file-name">{{ m.file_name }}</span><span class="file-size">{{ m.file_size | human_size }}</span></span>
+      </a>
+      {% endif %}
+    {% endif %}
+    {% if m.text %}<div class="msg-text">{{ m.text }}</div>{% endif %}
+    <footer class="msg-foot">
+      {% if m.text %}<button type="button" class="link-btn js-copy" data-copied="{{ t('copied') }}">{{ t("copy") }}</button>{% endif %}
+      <form method="post" action="/messages/{{ m.id }}/delete" class="js-confirm" data-confirm="{{ t('confirm_delete') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-btn">{{ t("delete") }}</button>
+      </form>
+      <time datetime="{{ m.created_at | iso }}">{{ m.created_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>
+    </footer>
+  </article>
+  {% else %}
+  <p class="empty">{{ t("empty_feed") }}</p>
+  {% endfor %}
+</main>
+<form class="composer" method="post" action="/messages" enctype="multipart/form-data" id="composer">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="attach" title="{{ t('attach') }}">
+    <span aria-hidden="true">📎</span>
+    <input type="file" name="file" id="file-input" aria-label="{{ t('attach') }}">
+  </label>
+  <div class="composer-main">
+    <span class="file-chosen" id="file-chosen" hidden></span>
+    <textarea name="text" id="text-input" rows="1" maxlength="100000" placeholder="{{ t('placeholder') }}"></textarea>
+  </div>
+  <button class="btn btn-primary send" type="submit" title="Ctrl+Enter">{{ t("send") }}</button>
+</form>
+{% endblock %}

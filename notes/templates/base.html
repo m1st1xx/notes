@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ get_lang() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>{{ t("title") }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="topbar">
+    <span class="brand">{{ t("title") }}</span>
+    <span class="spacer"></span>
+    {% set other = "en" if get_lang() == "ru" else "ru" %}
+    <a class="btn btn-ghost" href="/lang/{{ other }}" hreflang="{{ other }}">{{ other | upper }}</a>
+    {% if g.user %}
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost" type="submit">{{ t("logout") }}</button>
+    </form>
+    {% endif %}
+  </header>
+  {% with messages = get_flashed_messages() %}
+  {% if messages %}
+  <div class="flashes" role="alert">
+    {% for m in messages %}<p class="flash">{{ t(m) }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</body>
+</html>
