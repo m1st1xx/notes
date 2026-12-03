@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import select
 
 from notes.models import User
+from notes.ratelimit import Limiter
 from conftest import csrf, login, register
 
 
@@ -84,3 +85,41 @@ def test_healthz(client):
 def test_weak_secret_key_fails_fast(make_app, key):
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
         make_app(SECRET_KEY=key)
+
+
+def test_login_rate_limited(app):
+    register(app.test_client())
+    c = app.test_client()
+    for _ in range(10):
+        assert login(c, password="wrong-password").status_code == 200
+    r = login(c)  # correct password, but blocked
+    assert r.status_code == 429 and "Too many" in r.get_data(as_text=True)
+    assert login(c, username="bob", password="x").status_code == 200  # other username not blocked
+
+
+def test_limiter_window_and_reset():
+    now = [0.0]
+    lim = Limiter(max_attempts=2, window=10, clock=lambda: now[0])
+    lim.fail("k")
+    lim.fail("k")
+    assert lim.blocked("k") and not lim.blocked("other")
+    now[0] = 10.0
+    assert not lim.blocked("k")
+    lim.fail("k")
+    lim.fail("k")
+    lim.reset("k")
+    assert not lim.blocked("k")
+
+
+def test_limiter_drops_expired_keys_when_full(monkeypatch):
+    now = [0.0]
+    lim = Limiter(max_attempts=1, window=10, clock=lambda: now[0])
+    monkeypatch.setattr(Limiter, "MAX_KEYS", 2)
+    lim.fail("old1")
+    lim.fail("old2")
+    now[0] = 5.0
+    lim.fail("live")
+    now[0] = 12.0  # old1/old2 expired, live still inside its window
+    lim.fail("new")
+    assert set(lim.hits) == {"live", "new"}
+    assert lim.blocked("live")

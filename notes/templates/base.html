@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>{{ t("title") }}</title>
+  <meta name="theme-color" content="#17212b">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -15,6 +18,7 @@
     {% set other = "en" if get_lang() == "ru" else "ru" %}
     <a class="btn btn-ghost" href="/lang/{{ other }}" hreflang="{{ other }}">{{ other | upper }}</a>
     {% if g.user %}
+    <a class="btn btn-ghost" href="/account">{{ t("account") }}</a>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-ghost" type="submit">{{ t("logout") }}</button>

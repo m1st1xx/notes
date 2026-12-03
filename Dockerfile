@@ -26,4 +26,5 @@ EXPOSE 8000
 
 # gthread workers heartbeat from the main thread, so slow uploads are not killed by --timeout;
 # 1 worker x 8 threads = at most 8 concurrent requests (nginx buffers uploads, see docs/nginx.conf.example).
+# Keep -w 1: the login rate limiter and migrate-on-start assume a single process.
 CMD ["gunicorn", "-w", "1", "--threads", "8", "--timeout", "300", "-b", "0.0.0.0:8000", "--access-logfile", "-", "notes:create_app()"]

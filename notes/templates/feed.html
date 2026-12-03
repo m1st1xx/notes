@@ -2,6 +2,8 @@
 {% block body_class %}feed-page{% endblock %}
 {% block content %}
 <main class="feed" id="feed">
+  {% if quota %}<p class="feed-note">{{ t("storage_used") }} {{ used | human_size }} {{ t("of") }} {{ quota | human_size }}</p>{% endif %}
+  {% if has_more %}<a class="feed-note" href="/?before={{ messages[0].id }}">{{ t("load_older") }}</a>{% endif %}
   {% for m in messages %}
   <article class="msg">
     {% if m.file_key %}
@@ -26,6 +28,7 @@
   {% else %}
   <p class="empty">{{ t("empty_feed") }}</p>
   {% endfor %}
+  {% if before is not none %}<a class="feed-note" href="/">{{ t("back_to_newest") }}</a>{% endif %}
 </main>
 <form class="composer" method="post" action="/messages" enctype="multipart/form-data" id="composer">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -38,6 +38,7 @@ a { color: #6ab3f3; }
 .btn-primary { background: var(--accent); }
 .btn-ghost { background: transparent; color: var(--muted); }
 .btn-ghost:hover { color: var(--text); }
+.btn-danger { background: var(--danger); }
 
 .flashes { flex: none; width: 100%; max-width: 720px; margin: 8px auto 0; padding: 0 12px; }
 .flash { margin: 0 0 6px; padding: 8px 12px; border-radius: 8px; background: #3a2a2e; color: #ffd7dc; }
@@ -63,6 +64,8 @@ body.feed-page {
   padding: 12px max(12px, calc((100% - 720px) / 2));
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
 }
+.feed-note { flex: none; align-self: center; margin: 0; font-size: 13px; color: var(--muted); }
+a.feed-note { color: #6ab3f3; }
 .empty { align-self: center; color: var(--muted); margin-top: 30vh; text-align: center; }
 
 .msg {
@@ -122,4 +125,5 @@ body.feed-page {
   resize: none; max-height: 40vh; width: 100%;
 }
 .send { border-radius: 18px; }
+.composer.drag-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
 

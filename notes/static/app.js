@@ -1,5 +1,8 @@
 "use strict";
 
+// Installable PWA + Android share target; service workers need HTTPS (or localhost).
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+
 document.addEventListener("DOMContentLoaded", () => {
   // UTC timestamps -> local time
   document.querySelectorAll("time[datetime]").forEach((el) => {
@@ -71,6 +74,36 @@ document.addEventListener("DOMContentLoaded", () => {
   if (composer) {
     composer.addEventListener("submit", () => {
       composer.querySelector("button[type=submit]").disabled = true;
+    });
+
+    // Paste a file from the clipboard or drop it on the page: put it into the same file input.
+    const setFile = (file) => {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event("change"));
+    };
+    textInput.addEventListener("paste", (e) => {
+      const files = e.clipboardData && e.clipboardData.files;
+      if (files && files.length && !e.clipboardData.getData("text/plain")) {
+        e.preventDefault();
+        setFile(files[0]);
+      }
+    });
+    const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+    document.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      composer.classList.add("drag-over");
+    });
+    document.addEventListener("dragleave", (e) => {
+      if (!e.relatedTarget) composer.classList.remove("drag-over");
+    });
+    document.addEventListener("drop", (e) => {
+      composer.classList.remove("drag-over");
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
     });
   }
 

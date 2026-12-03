@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import secrets
 from datetime import timedelta
@@ -10,7 +11,11 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import i18n
-from .models import Base
+from .migrate import migrate
+from .ratelimit import Limiter
+
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def _bool(name, default="false"):
@@ -24,6 +29,7 @@ def create_app(test_config=None):
         DATABASE_URL=os.environ.get("DATABASE_URL", "sqlite:///notes.db"),
         UPLOAD_DIR=os.environ.get("UPLOAD_DIR", "uploads"),
         MAX_UPLOAD_MB=int(os.environ.get("MAX_UPLOAD_MB", "250")),
+        QUOTA_MB=int(os.environ.get("QUOTA_MB", "512")),
         ALLOW_REGISTRATION=_bool("ALLOW_REGISTRATION", "true"),
         SESSION_COOKIE_SECURE=_bool("SESSION_COOKIE_SECURE"),
         TRUST_PROXY=_bool("TRUST_PROXY"),
@@ -46,10 +52,10 @@ def create_app(test_config=None):
     if app.config["TRUST_PROXY"]:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
+    migrate(app.config["DATABASE_URL"])
     engine = create_engine(app.config["DATABASE_URL"], pool_pre_ping=True)
-    # shortcut: no migrations; add Alembic before the first schema change in production
-    Base.metadata.create_all(engine)
     app.extensions["db_sessionmaker"] = sessionmaker(engine, expire_on_commit=False)
+    app.extensions["login_limiter"] = Limiter()
 
     @app.teardown_appcontext
     def close_db(exc):
@@ -59,6 +65,9 @@ def create_app(test_config=None):
 
     @app.before_request
     def check_csrf():
+        # The OS share sheet can't send our token; Sec-Fetch-Site (unforgeable by pages) proves it isn't cross-site.
+        if request.path == "/share" and request.headers.get("Sec-Fetch-Site") in ("none", "same-origin"):
+            return
         if request.method == "POST":
             # request.form raises 413 for oversized bodies; the 413 handler below takes over.
             token = request.form.get("csrf_token", "")

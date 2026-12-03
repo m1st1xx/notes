@@ -1,3 +1,4 @@
+import hashlib
 import mimetypes
 import re
 import secrets
@@ -11,7 +12,7 @@ from flask import (
     Blueprint, abort, current_app, flash, g, make_response, redirect, render_template,
     request, send_from_directory, session,
 )
-from sqlalchemy import select, text as sql_text
+from sqlalchemy import delete, func, select, text as sql_text
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -37,8 +38,14 @@ def db():
 def load_user():
     uid = session.get("user_id")
     g.user = db().get(User, uid) if uid else None
-    if uid and g.user is None:
+    # A password change bumps pw_version, which logs out every other device.
+    if uid and (g.user is None or session.get("pwv") != pw_version(g.user)):
         session.clear()
+        g.user = None
+
+
+def pw_version(user):
+    return hashlib.sha256(user.password_hash.encode()).hexdigest()[:16]
 
 
 def login_required(view):
@@ -89,6 +96,11 @@ def start_session(user):
     session.clear()
     session.permanent = True
     session["user_id"] = user.id
+    session["pwv"] = pw_version(user)
+
+
+def used_bytes(uid):
+    return db().scalar(select(func.coalesce(func.sum(Message.file_size), 0)).where(Message.user_id == uid))
 
 
 @bp.route("/register", methods=["GET", "POST"])
@@ -120,12 +132,19 @@ def register():
 def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
+        limiter = current_app.extensions["login_limiter"]
+        key = (request.remote_addr, username)
+        if limiter.blocked(key):
+            flash("too_many_attempts")
+            return render_template("auth.html", mode="login"), 429
         user = db().scalar(select(User).where(User.username == username))
         # Check against a dummy hash for unknown users so timing doesn't reveal which usernames exist.
         ok = check_password_hash(user.password_hash if user else DUMMY_HASH, request.form.get("password", ""))
         if user and ok:
+            limiter.reset(key)
             start_session(user)
             return redirect("/")
+        limiter.fail(key)
         flash("bad_credentials")
     return render_template("auth.html", mode="login")
 
@@ -139,21 +158,37 @@ def logout():
 @bp.get("/")
 @login_required
 def feed():
-    # shortcut: no pagination; add "load older" when someone has >200 messages
-    rows = db().scalars(
-        select(Message).where(Message.user_id == g.user.id)
-        .order_by(Message.created_at.desc(), Message.id.desc()).limit(FEED_LIMIT)
-    ).all()
-    return render_template("feed.html", messages=list(reversed(rows)))
+    before = request.args.get("before", type=int)  # keyset pagination: ?before=<oldest shown id>
+    q = select(Message).where(Message.user_id == g.user.id)
+    if before is not None:
+        q = q.where(Message.id < before)
+    rows = db().scalars(q.order_by(Message.id.desc()).limit(FEED_LIMIT + 1)).all()
+    quota = current_app.config["QUOTA_MB"] * 1024 * 1024
+    return render_template(
+        "feed.html", messages=list(reversed(rows[:FEED_LIMIT])), has_more=len(rows) > FEED_LIMIT,
+        before=before, quota=quota, used=used_bytes(g.user.id) if quota else None,
+    )
 
 
 @bp.post("/messages")
 @login_required
 def create_message():
+    return _save_message(request.form.get("text", ""), request.files.get("file"))
+
+
+@bp.post("/share")
+@login_required
+def share():
+    # shortcut: keeps only the first shared file, and a share while logged out is lost (redirect to /login);
+    # fine for a personal board, revisit if people share several files at once.
+    parts = [request.form.get(k, "") for k in ("title", "text", "url")]
+    return _save_message("\n".join(p for p in parts if p.strip()), request.files.get("file"))
+
+
+def _save_message(text, file):
     # Postgres rejects NUL in text/varchar columns.
-    text = request.form.get("text", "").replace("\x00", "")
+    text = text.replace("\x00", "")
     text = text if text.strip() else None  # keep indentation of pasted code
-    file = request.files.get("file")
     if file is not None and not file.filename:
         file = None
     if text is None and file is None:
@@ -174,6 +209,13 @@ def create_message():
         if path:
             file.save(path)
             m.file_size = path.stat().st_size
+            quota = current_app.config["QUOTA_MB"] * 1024 * 1024
+            # shortcut: parallel uploads can each pass this check and overshoot the quota by one file;
+            # fine for a personal board, lock per user if quotas must be exact.
+            if quota and used_bytes(g.user.id) + m.file_size > quota:
+                path.unlink()
+                flash("quota_exceeded")
+                return redirect("/")
         db().add(m)
         db().commit()
     except Exception:
@@ -193,6 +235,60 @@ def delete_message(message_id):
     if key:
         (Path(current_app.config["UPLOAD_DIR"]) / key).unlink(missing_ok=True)
     return redirect("/")
+
+
+@bp.get("/account")
+@login_required
+def account():
+    return render_template("account.html")
+
+
+def current_password_ok():
+    # Same limiter as login, so a stolen session can't brute-force the current password.
+    limiter = current_app.extensions["login_limiter"]
+    key = ("account", g.user.id)
+    if limiter.blocked(key):
+        flash("too_many_attempts")
+        return False
+    if check_password_hash(g.user.password_hash, request.form.get("current_password", "")):
+        limiter.reset(key)
+        return True
+    limiter.fail(key)
+    flash("wrong_password")
+    return False
+
+
+@bp.post("/account/password")
+@login_required
+def change_password():
+    new = request.form.get("new_password", "")
+    if len(new) < 8:
+        flash("password_short")
+    elif current_password_ok():
+        g.user.password_hash = generate_password_hash(new)
+        db().commit()
+        start_session(g.user)
+        flash("password_changed")
+    return redirect("/account")
+
+
+@bp.post("/account/delete")
+@login_required
+def delete_account():
+    if not current_password_ok():
+        return redirect("/account")
+    keys = db().scalars(
+        select(Message.file_key).where(Message.user_id == g.user.id, Message.file_key.is_not(None))
+    ).all()
+    # Explicit delete: SQLite doesn't enforce ON DELETE CASCADE without PRAGMA foreign_keys.
+    db().execute(delete(Message).where(Message.user_id == g.user.id))
+    db().delete(g.user)
+    db().commit()
+    for key in keys:
+        (Path(current_app.config["UPLOAD_DIR"]) / key).unlink(missing_ok=True)
+    session.clear()
+    flash("account_deleted")
+    return redirect("/login")
 
 
 @bp.get("/files/<int:message_id>")
@@ -216,6 +312,14 @@ def view_file(message_id):
     return send_from_directory(
         current_app.config["UPLOAD_DIR"], m.file_key, mimetype=mime, download_name=m.file_name
     )
+
+
+@bp.get("/sw.js")
+def service_worker():
+    # Served from the root so its scope covers the whole site.
+    resp = send_from_directory(current_app.static_folder, "sw.js", mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @bp.get("/healthz")

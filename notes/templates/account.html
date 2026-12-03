@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<main class="auth">
+  <h1>{{ t("account") }}: {{ g.user.username }}</h1>
+  <p><a href="/">← {{ t("title") }}</a></p>
+
+  <h2>{{ t("change_password") }}</h2>
+  <form method="post" action="/account/password" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="username" value="{{ g.user.username }}" autocomplete="username" hidden>
+    <label>{{ t("current_password") }}
+      <input type="password" name="current_password" required autocomplete="current-password">
+    </label>
+    <label>{{ t("new_password") }}
+      <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+    </label>
+    <button class="btn btn-primary" type="submit">{{ t("change_password") }}</button>
+  </form>
+
+  <h2>{{ t("delete_account") }}</h2>
+  <form method="post" action="/account/delete" class="auth-form js-confirm" data-confirm="{{ t('confirm_delete_account') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ t("current_password") }}
+      <input type="password" name="current_password" required autocomplete="current-password">
+    </label>
+    <button class="btn btn-danger" type="submit">{{ t("delete_account") }}</button>
+  </form>
+</main>
+{% endblock %}
