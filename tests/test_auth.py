@@ -16,6 +16,13 @@ def test_register_then_login(client):
     assert client.get("/").status_code == 200
 
 
+def test_login_page_has_landing_with_cta(client):
+    html = client.get("/login", headers={"Accept-Language": "ru"}).get_data(as_text=True)
+    assert 'href="#auth">Начать пользоваться</a>' in html and 'id="auth"' in html
+    assert "landing" not in client.get("/register").get_data(as_text=True)
+    assert "landing" not in login(client, password="wrong-password").get_data(as_text=True)
+
+
 def test_feed_requires_login(client):
     r = client.get("/")
     assert r.status_code == 302 and r.location == "/login"
