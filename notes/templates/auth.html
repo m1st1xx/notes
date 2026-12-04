@@ -1,20 +1,8 @@
 {% extends "base.html" %}
 {% block body_class %}auth-page{% endblock %}
 {% block content %}
-{% if mode == "login" and request.method == "GET" %}{# after a failed login show just the form and the error #}
-<section class="landing">
-  <h1 class="landing-title">{{ t("landing_title") }}</h1>
-  <p class="landing-lead">{{ t("landing_lead") }}</p>
-  <a class="btn btn-primary btn-cta" href="#auth">{{ t("get_started") }}</a>
-  <ul class="features">
-    {% for k in ("devices", "files", "copy", "share", "private", "own") %}
-    <li><strong>{{ t("feat_" ~ k) }}</strong><span>{{ t("feat_" ~ k ~ "_text") }}</span></li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
 <main class="auth" id="auth">
-  {% if mode == "login" and request.method == "GET" %}<h2>{{ t("login") }}</h2>{% else %}<h1>{{ t(mode) }}</h1>{% endif %}
+  <h1>{{ t(mode) }}</h1>
   <form method="post" action="/{{ mode }}" class="auth-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>{{ t("username") }}

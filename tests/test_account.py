@@ -62,7 +62,8 @@ def test_change_password_logs_out_other_devices(app, client):
     r = change(client, "password123", "newpassword1")
     assert r.location == "/account"
     assert client.get("/").status_code == 200  # this device stays logged in
-    assert other.get("/").location == "/login"
+    assert other.get("/").status_code == 200  # logged out: landing, not the feed
+    assert 'id="composer"' not in other.get("/").get_data(as_text=True)
 
     assert login(app.test_client(), password="password123").status_code == 200  # old: form again
     assert login(app.test_client(), password="newpassword1").location == "/"
@@ -89,7 +90,7 @@ def test_delete_account_removes_user_messages_and_files(app, client):
 
     r = delete_account(client, "password123")
     assert r.location == "/login"
-    assert client.get("/").location == "/login"
+    assert client.get("/").status_code == 200  # anonymous: landing
 
     s = app.extensions["db_sessionmaker"]()
     assert s.scalars(select(User.username)).all() == ["bob"]

@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from notes.models import User
 from notes.ratelimit import Limiter
-from conftest import csrf, login, register
+from conftest import csrf, login, post_message, register
 
 
 def test_register_then_login(client):
@@ -11,21 +11,44 @@ def test_register_then_login(client):
     assert r.status_code == 302 and r.location == "/"
     assert client.get("/").status_code == 200
     client.post("/logout", data={"csrf_token": csrf(client, "/")})
-    assert client.get("/").location == "/login"
+    assert client.get("/").status_code == 200  # landing for anonymous
     assert login(client).location == "/"
     assert client.get("/").status_code == 200
 
 
-def test_login_page_has_landing_with_cta(client):
-    html = client.get("/login", headers={"Accept-Language": "ru"}).get_data(as_text=True)
-    assert 'href="#auth">Начать пользоваться</a>' in html and 'id="auth"' in html
-    assert "landing" not in client.get("/register").get_data(as_text=True)
-    assert "landing" not in login(client, password="wrong-password").get_data(as_text=True)
+def test_anonymous_root_is_landing(client):
+    html = client.get("/", headers={"Accept-Language": "ru"}).get_data(as_text=True)
+    assert 'href="/login">Начать пользоваться</a>' in html
+    assert 'class="features"' in html and "feat_" not in html
+    for title in ("С любого устройства", "Текст и файлы", "Копирование в один клик",
+                  "«Поделиться» на Android", "Только ваше", "Свой сервер"):
+        assert title in html
+
+
+def test_login_page_has_no_landing(client):
+    html = client.get("/login").get_data(as_text=True)
+    assert 'class="features"' not in html and "landing" not in html
+    html = client.get("/register").get_data(as_text=True)
+    assert 'class="features"' not in html and "landing" not in html
+
+
+def test_logged_in_root_shows_feed(client):
+    register(client)
+    post_message(client, text="hello-feed")
+    html = client.get("/").get_data(as_text=True)
+    assert "hello-feed" in html and 'class="features"' not in html
+
+
+def test_failed_login_shows_error_without_landing(client):
+    register(client)
+    html = login(client, password="wrong-password").get_data(as_text=True)
+    assert "Wrong username or password" in html
+    assert 'class="features"' not in html and "landing" not in html
 
 
 def test_feed_requires_login(client):
     r = client.get("/")
-    assert r.status_code == 302 and r.location == "/login"
+    assert r.status_code == 200 and 'href="/login">Get started</a>' in r.get_data(as_text=True)
 
 
 def test_duplicate_username_case_insensitive(app):
@@ -39,7 +62,8 @@ def test_duplicate_username_case_insensitive(app):
 def test_invalid_username_and_short_password(client):
     assert register(client, "a!").status_code == 200
     assert register(client, "bob", "short").status_code == 200
-    assert client.get("/").status_code == 302
+    assert client.get("/").status_code == 200  # still anonymous: landing, not the feed
+    assert 'id="composer"' not in client.get("/").get_data(as_text=True)
 
 
 def test_wrong_password_and_unknown_user_same_error(app):
@@ -50,7 +74,7 @@ def test_wrong_password_and_unknown_user_same_error(app):
     assert r1.status_code == r2.status_code == 200
     assert "Wrong username or password" in r1.get_data(as_text=True)
     assert "Wrong username or password" in r2.get_data(as_text=True)
-    assert c.get("/").status_code == 302
+    assert c.get("/").status_code == 200  # not logged in: landing
 
 
 def test_post_without_csrf_rejected(client):

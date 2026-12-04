@@ -156,8 +156,9 @@ def logout():
 
 
 @bp.get("/")
-@login_required
 def feed():
+    if g.user is None:
+        return render_template("landing.html")
     before = request.args.get("before", type=int)  # keyset pagination: ?before=<oldest shown id>
     q = select(Message).where(Message.user_id == g.user.id)
     if before is not None:

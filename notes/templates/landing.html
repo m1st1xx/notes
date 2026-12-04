@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body_class %}landing-page{% endblock %}
+{% block content %}
+<main class="landing">
+  <h1 class="landing-title">{{ t("landing_title") }}</h1>
+  <p class="landing-lead">{{ t("landing_lead") }}</p>
+  <a class="btn btn-primary btn-cta" href="/login">{{ t("get_started") }}</a>
+  <ul class="features">
+    {% for k in ("devices", "files", "copy", "share", "private", "own") %}
+    <li><strong>{{ t("feat_" ~ k) }}</strong><span>{{ t("feat_" ~ k ~ "_text") }}</span></li>
+    {% endfor %}
+  </ul>
+</main>
+{% endblock %}

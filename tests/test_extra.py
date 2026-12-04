@@ -59,7 +59,8 @@ def test_deleted_user_session_cleared(app, client):
     s.execute(delete(User))
     s.commit()
     s.close()
-    assert client.get("/").location == "/login"
+    assert client.get("/").status_code == 200  # deleted session: landing, not the feed
+    assert 'id="composer"' not in client.get("/").get_data(as_text=True)
 
 
 def test_text_only_message_has_no_file_endpoints(app, client):
